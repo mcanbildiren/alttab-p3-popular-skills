@@ -1,0 +1,139 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- Catalog ----------
+
+model Category {
+  id     String  @id @default(cuid())
+  slug   String  @unique
+  name   String
+  events Event[]
+}
+
+model Venue {
+  id       String    @id @default(cuid())
+  name     String
+  city     String
+  capacity Int
+  sessions Session[]
+}
+
+model Event {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  title       String
+  description String
+  categoryId  String
+  category    Category  @relation(fields: [categoryId], references: [id])
+  published   Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  sessions    Session[]
+}
+
+model Session {
+  id           String        @id @default(cuid())
+  eventId      String
+  event        Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  venueId      String
+  venue        Venue         @relation(fields: [venueId], references: [id])
+  startsAt     DateTime
+  capacity     Int
+  priceKurus   Int
+  holds        SeatHold[]
+  reservations Reservation[]
+  cartItems    CartItem[]
+}
+
+// ---------- Booking ----------
+
+model Cart {
+  id        String     @id @default(cuid())
+  createdAt DateTime   @default(now())
+  items     CartItem[]
+}
+
+model CartItem {
+  id        String  @id @default(cuid())
+  cartId    String
+  cart      Cart    @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  sessionId String
+  session   Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  quantity  Int
+}
+
+model SeatHold {
+  id        String   @id @default(cuid())
+  sessionId String
+  session   Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  quantity  Int
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model Reservation {
+  id              String    @id @default(cuid())
+  code            String    @unique
+  sessionId       String
+  session         Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  customerName    String
+  customerEmail   String
+  quantity        Int
+  // PENDING | CONFIRMED | FAILED | CANCELLED
+  status          String    @default("PENDING")
+  subtotalKurus   Int
+  discountKurus   Int
+  serviceFeeKurus Int
+  vatKurus        Int
+  totalKurus      Int
+  promoCode       String?
+  reminderSentAt  DateTime?
+  createdAt       DateTime  @default(now())
+  payment         Payment?
+}
+
+// ---------- Pricing ----------
+
+model PromoCode {
+  id          String    @id @default(cuid())
+  code        String    @unique
+  // PERCENT | FIXED
+  kind        String
+  value       Int
+  minQuantity Int       @default(1)
+  maxUses     Int?
+  usedCount   Int       @default(0)
+  expiresAt   DateTime?
+}
+
+// ---------- Payment ----------
+
+model Payment {
+  id            String      @id @default(cuid())
+  reservationId String      @unique
+  reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  providerRef   String
+  amountKurus   Int
+  refundedKurus Int         @default(0)
+  // CAPTURED | REFUNDED
+  status        String
+  cardLast4     String
+  createdAt     DateTime    @default(now())
+}
+
+// ---------- Notification ----------
+
+model EmailLog {
+  id        String   @id @default(cuid())
+  to        String
+  subject   String
+  body      String
+  // CONFIRMATION | REMINDER | REFUND
+  kind      String
+  createdAt DateTime @default(now())
+}
